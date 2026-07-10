@@ -442,7 +442,10 @@ static Sint32 lg4ff_calculate_constant(struct lg4ff_effect_state *state)
         /* cast: a negative d must not be promoted to unsigned by the Uint64
          * time_playing, which turns the attack ramp into full-scale garbage */
         level = (Sint32) (level_sign * constant->attack_level + d * (Sint64) state->time_playing / constant->attack_length);
-    } else if (constant->length && constant->fade_length) {
+    } else if (constant->length != SDL_HAPTIC_INFINITY && constant->length && constant->fade_length) {
+        /* infinity check: SDL encodes infinite length as 0xFFFFFFFF, not 0 like
+         * Linux FF — without it the fade math runs on infinite effects and t
+         * grows with play time, inverting and amplifying the level to full scale */
         t = (Sint32) (state->time_playing - constant->length + constant->fade_length);
         if (t > 0) {
             level_sign = level < 0 ? -1 : 1;
@@ -505,7 +508,8 @@ static Sint32 lg4ff_calculate_periodic(struct lg4ff_effect_state *state)
         d = magnitude - magnitude_sign * periodic->attack_level;
         /* cast: same signedness trap as in lg4ff_calculate_constant */
         magnitude = (Sint32) (magnitude_sign * periodic->attack_level + d * (Sint64) state->time_playing / periodic->attack_length);
-    } else if (periodic->length && periodic->fade_length) {
+    } else if (periodic->length != SDL_HAPTIC_INFINITY && periodic->length && periodic->fade_length) {
+        /* same SDL_HAPTIC_INFINITY trap as in lg4ff_calculate_constant */
         t = (Sint32) (state->time_playing - get_effect_replay_length(&state->effect) + periodic->fade_length);
         if (t > 0) {
             d = magnitude - magnitude_sign * periodic->fade_level;
