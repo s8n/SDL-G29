@@ -436,7 +436,9 @@ static Sint32 lg4ff_calculate_constant(struct lg4ff_effect_state *state)
     if (state->time_playing < constant->attack_length) {
         level_sign = level < 0 ? -1 : 1;
         d = level - level_sign * constant->attack_level;
-        level = (Sint32) (level_sign * constant->attack_level + d * state->time_playing / constant->attack_length);
+        /* cast: a negative d must not be promoted to unsigned by the Uint64
+         * time_playing, which turns the attack ramp into full-scale garbage */
+        level = (Sint32) (level_sign * constant->attack_level + d * (Sint64) state->time_playing / constant->attack_length);
     } else if (constant->length && constant->fade_length) {
         t = (Sint32) (state->time_playing - constant->length + constant->fade_length);
         if (t > 0) {
@@ -498,7 +500,8 @@ static Sint32 lg4ff_calculate_periodic(struct lg4ff_effect_state *state)
 
     if (state->time_playing < periodic->attack_length) {
         d = magnitude - magnitude_sign * periodic->attack_level;
-        magnitude = (Sint32) (magnitude_sign * periodic->attack_level + d * state->time_playing / periodic->attack_length);
+        /* cast: same signedness trap as in lg4ff_calculate_constant */
+        magnitude = (Sint32) (magnitude_sign * periodic->attack_level + d * (Sint64) state->time_playing / periodic->attack_length);
     } else if (periodic->length && periodic->fade_length) {
         t = (Sint32) (state->time_playing - get_effect_replay_length(&state->effect) + periodic->fade_length);
         if (t > 0) {
@@ -518,10 +521,10 @@ static Sint32 lg4ff_calculate_periodic(struct lg4ff_effect_state *state)
             level += (Sint32) (abs64((Sint64)state->phase * magnitude * 2 / 360 - magnitude) * 2 - magnitude);
             break;
         case SDL_HAPTIC_SAWTOOTHUP:
-            level += state->phase * magnitude * 2 / 360 - magnitude;
+            level += (Sint32) state->phase * magnitude * 2 / 360 - magnitude;
             break;
         case SDL_HAPTIC_SAWTOOTHDOWN:
-            level += magnitude - state->phase * magnitude * 2 / 360;
+            level += magnitude - (Sint32) state->phase * magnitude * 2 / 360;
             break;
         default:
             SDL_assert(0);
