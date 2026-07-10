@@ -387,11 +387,14 @@ static void lg4ff_update_state(struct lg4ff_effect_state *state, const Uint64 no
     __set_bit(FF_EFFECT_ALLSET, &state->flags);
 
     if (test_bit(FF_EFFECT_UPDATING, &state->flags)) {
-        __clear_bit(FF_EFFECT_PLAYING, &state->flags);
-        state->play_at = state->updated_at + get_effect_replay_delay(effect);
+        /* Updating the parameters of a playing effect must not restart it or
+         * its envelope clock: racing games stream constant-force updates every
+         * frame, and restarting a long attack envelope on each one pins the
+         * rendered level near zero forever. Keep play_at (DirectInput
+         * semantics: the envelope runs from the effect start). */
         state->direction_gain = sin_deg(effect_direction * 360 / 0x10000);
         if (get_effect_replay_length(effect)) {
-            state->stop_at = state->updated_at + get_effect_replay_length(effect);
+            state->stop_at = state->play_at + get_effect_replay_length(effect);
         }
         if (effect_is_periodic(effect)) {
             state->phase_adj = state->phase;
